@@ -86,8 +86,8 @@ export const ui = {
 
   // engine notices / events
   notDone: {
-    en: 'The task isn’t done yet. H — hint, S — solution. Press → again (or type done) to apply the solution and move on.',
-    ru: 'Задача ещё не выполнена. H — подсказка, S — решение. Ещё раз → (или done) — применить решение и идти дальше.',
+    en: 'The task isn’t done yet. H — hint, S — solution. Press Next again to enter and run the solution.',
+    ru: 'Задача ещё не выполнена. H — подсказка, S — решение. Ещё раз Next — ввести и выполнить решение.',
   },
   chooseFirst: { en: 'Pick the group’s answer first: “Pass” (1) or “Fail” (2).', ru: 'Сначала выберите вариант группы: «Пройдёт» (1) или «Упадёт» (2).' },
 } satisfies Record<string, T>;

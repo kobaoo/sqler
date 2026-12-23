@@ -172,14 +172,20 @@ export function useLessonEngine() {
     const st = step;
     const k = stepKey;
     if ((st.kind === 'task' || st.kind === 'break') && !done[k]) {
-      if (skipArmed.current !== k) {
+      // 1-е нажатие — предупреждение
+      if (skipArmed.current !== k && skipArmed.current !== `${k}:applied`) {
         skipArmed.current = k;
         setNotice(ui.notDone);
         return;
       }
-      // повторное нажатие: применяем решение, чтобы состояние БД осталось правильным
-      setCode(st.solution);
-      await execute(st.solution);
+      // 2-е нажатие — вводим и выполняем решение, остаёмся на шаге
+      if (skipArmed.current === k) {
+        skipArmed.current = `${k}:applied`;
+        setCode(st.solution);
+        await execute(st.solution);
+        return;
+      }
+      // 3-е нажатие (решение уже применено, но не засчиталось) — просто идём дальше
     }
     if (st.kind === 'predict' && !predict[k]?.result) {
       setNotice(ui.chooseFirst);
