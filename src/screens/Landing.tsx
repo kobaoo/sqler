@@ -5,6 +5,16 @@ import type { Week } from '../content/lessons';
 import { ui } from '../content/ui';
 import { LangToggle, useLang } from '../i18n';
 
+type SqlType = (typeof sqlTypes)[number];
+
+/** Типы из одного урока (DML и DQL) — одна широкая карточка. */
+const cards = sqlTypes.reduce<SqlType[][]>((acc, s) => {
+  const last = acc[acc.length - 1];
+  if (s.week && last?.[0].week === s.week) last.push(s);
+  else acc.push([s]);
+  return acc;
+}, []);
+
 /** zoomCode — карточка, которая сейчас раскрывается на весь экран. */
 type Props = { zoomCode: string | null; onStart: (code: string, week: Week) => void };
 
@@ -47,14 +57,17 @@ export default function Landing({ zoomCode, onStart }: Props) {
       </motion.h1>
 
       <div className="relative mt-14 grid w-full max-w-[110rem] grid-cols-5 gap-5">
-        {sqlTypes.map((s, i) => {
+        {cards.map((group, i) => {
+          const s = group[0];
           const week = s.week;
-          if (s.code === zoomCode) return <div key={s.code} />; // the card "flew" into the overlay
+          const code = group.map((g) => g.code).join(' · ');
+          const span = group.length > 1 ? 'col-span-2' : '';
+          if (code === zoomCode) return <div key={code} className={span} />; // the card "flew" into the overlay
           const isFlipped = !!flipped[s.code];
           return (
             <motion.div
-              key={s.code}
-              className="relative h-[22.5rem]"
+              key={code}
+              className={`relative h-[22.5rem] ${span}`}
               style={{ perspective: 1200 }}
               initial={{ opacity: 0, y: 40 }}
               animate={zooming ? { opacity: 0, scale: 0.6, y: 30 } : { opacity: 1, y: 0, scale: 1 }}
@@ -62,15 +75,26 @@ export default function Landing({ zoomCode, onStart }: Props) {
             >
               {week ? (
                 <motion.button
-                  layoutId={`${s.code}-card`}
-                  onClick={() => onStart(s.code, week)}
+                  layoutId={`${code}-card`}
+                  onClick={() => onStart(code, week)}
                   whileHover={{ y: -8 }}
                   className={`flex h-full w-full cursor-pointer flex-col rounded-2xl bg-white p-6 text-left ${
                     s.today ? 'pulse-ring border-[3px] border-accent' : 'paper border-2 border-ok/50'
                   }`}
                   style={{ borderRadius: 16 }}
                 >
-                  <CardBody s={s} />
+                  <Badge s={s} />
+                  {group.length > 1 ? (
+                    <div className="grid grid-cols-2 divide-x-2 divide-line">
+                      {group.map((g, j) => (
+                        <div key={g.code} className={j ? 'pl-6' : 'pr-6'}>
+                          <CardBody s={g} />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <CardBody s={s} />
+                  )}
                   <div className="mt-auto flex items-center justify-between pt-3 text-accent">
                     <span className="text-base font-semibold">{t(ui.openLesson)}</span>
                     <span className="text-2xl">→</span>
@@ -89,6 +113,7 @@ export default function Landing({ zoomCode, onStart }: Props) {
                     className="paper absolute inset-0 flex flex-col rounded-2xl border border-line bg-panel p-6 opacity-75 transition-opacity hover:opacity-100"
                     style={{ backfaceVisibility: 'hidden' }}
                   >
+                    <Badge s={s} />
                     <CardBody s={s} />
                   </div>
                   <div
@@ -118,15 +143,21 @@ export default function Landing({ zoomCode, onStart }: Props) {
   );
 }
 
-function CardBody({ s }: { s: (typeof sqlTypes)[number] }) {
+function Badge({ s }: { s: SqlType }) {
   const { t } = useLang();
   return (
-    <>
       <span
         className={`w-fit whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${s.today ? 'bg-accent text-onaccent' : s.week ? 'bg-ok/12 text-ok' : 'bg-panel2 text-muted'}`}
       >
         {t(s.badge)}
       </span>
+  );
+}
+
+function CardBody({ s }: { s: SqlType }) {
+  const { t } = useLang();
+  return (
+    <>
       {s.week ? (
         <motion.div layoutId={`${s.code}-code`} className="mt-3 w-fit font-display text-5xl font-bold text-accent">
           {s.code}
