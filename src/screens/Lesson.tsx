@@ -87,6 +87,15 @@ export default function Lesson({ lesson, onExit }: { lesson: LessonData; onExit:
         case 'А':
           toggleFullscreen();
           break;
+        case 'q':
+        case 'Q':
+        case 'й':
+        case 'Й':
+          a.toggleGuess();
+          break;
+        case 'Escape':
+          if (!a.guessFolded) a.toggleGuess();
+          break;
         case '1':
           void a.choosePredict('pass');
           break;
@@ -100,7 +109,7 @@ export default function Lesson({ lesson, onExit }: { lesson: LessonData; onExit:
   }, []);
 
   // overlays take focus from the editor so the arrow keys work
-  const guess = e.step.kind === 'predict' || e.step.kind === 'quiz';
+  const guess = (e.step.kind === 'predict' || e.step.kind === 'quiz') && !e.guessFolded;
   const overlay = guess || e.step.kind === 'takeaway' || e.step.kind === 'launch' || e.step.kind === 'finale';
   useEffect(() => {
     if (overlay) blurEditor();
@@ -153,7 +162,7 @@ export default function Lesson({ lesson, onExit }: { lesson: LessonData; onExit:
             </AnimatePresence>
           </div>
 
-          <div className={`flex ${e.step.kind === 'query' ? 'max-h-[50%]' : 'max-h-[40%]'} min-h-0 shrink-0 flex-col`}>
+          <div className={`flex ${e.step.kind === 'query' ? 'max-h-[50%]' : 'max-h-[40%]'} min-h-0 flex-col`}>
             <ResultPanel result={e.result} resultKey={e.resultKey} busy={e.busy} />
           </div>
         </section>
@@ -186,8 +195,8 @@ export default function Lesson({ lesson, onExit }: { lesson: LessonData; onExit:
       </AnimatePresence>
 
       <AnimatePresence>
-        {(e.step.kind === 'predict' || e.step.kind === 'quiz') && (
-          <PredictOverlay key={e.stepKey} step={e.step} state={e.predict} onChoose={(c) => void e.choosePredict(c)} onNext={next} />
+        {(e.step.kind === 'predict' || e.step.kind === 'quiz') && !e.guessFolded && (
+          <PredictOverlay key={e.stepKey} step={e.step} state={e.predict} onChoose={(c) => void e.choosePredict(c)} onNext={next} onFold={e.toggleGuess} />
         )}
         {e.step.kind === 'takeaway' && <TakeawayCard key={e.stepKey} step={e.step} onNext={next} />}
         {e.step.kind === 'launch' && <LaunchOverlay key={e.stepKey} step={e.step} onNext={next} />}
@@ -212,6 +221,24 @@ function TaskCard({ e }: { e: Engine }) {
   const { t } = useLang();
   const task = e.activeTask;
   const isCurrent = task && task.idx === e.stepIdx;
+
+  // the question is folded: its short version stays here
+  if ((e.step.kind === 'predict' || e.step.kind === 'quiz') && e.guessFolded) {
+    return (
+      <button
+        onClick={e.toggleGuess}
+        className="paper flex w-full shrink-0 cursor-pointer items-center gap-4 rounded-2xl border-2 border-dashed border-accent bg-white px-5 py-3 text-left transition-colors hover:bg-panel2"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-semibold leading-snug">🤔 {t(e.step.question)}</span>
+          <span className="mt-1 block whitespace-pre-wrap font-mono text-base text-blue">{e.step.sql}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2 text-base font-semibold text-accent">
+          {t(ui.unfoldGuess)} <kbd className="rounded bg-text px-1.5 font-mono text-sm text-white">Q</kbd>
+        </span>
+      </button>
+    );
+  }
 
   if (!task) {
     const label = e.step.kind === 'chat' ? ui.readingChat : e.step.kind === 'challenge' ? ui.challengeForAll : ui.lookAtScreen;

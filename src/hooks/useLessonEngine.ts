@@ -30,6 +30,8 @@ export function useLessonEngine(chapters: Chapter[]) {
   const [completedChapters, setCompletedChapters] = useState<Set<number>>(new Set());
   const [taskOpen, setTaskOpen] = useState(false);
   const [hintLevel, setHintLevel] = useState(0);
+  /** Окно «Угадай» свёрнуто, чтобы посмотреть на таблицу, чат и схему. */
+  const [guessFolded, setGuessFolded] = useState(false);
   const [code, setCode] = useState('');
   const [result, setResult] = useState<RunResult | null>(null);
   const [resultKey, setResultKey] = useState(0);
@@ -93,6 +95,7 @@ export function useLessonEngine(chapters: Chapter[]) {
     setStepIdx(s);
     setTaskOpen(false);
     setHintLevel(0);
+    setGuessFolded(false);
     setNotice(null);
     setSoftFail(false);
     skipArmed.current = null;
@@ -200,6 +203,8 @@ export function useLessonEngine(chapters: Chapter[]) {
       // 3-е нажатие (решение уже применено, но не засчиталось) — просто идём дальше
     }
     if ((st.kind === 'predict' || st.kind === 'quiz') && !predict[k]?.result) {
+      // вопрос свёрнут и без ответа — сначала возвращаемся к нему
+      if (guessFolded) return setGuessFolded(false);
       setNotice(ui.chooseFirst);
       return;
     }
@@ -248,12 +253,19 @@ export function useLessonEngine(chapters: Chapter[]) {
     setHintLevel((h) => Math.min(h + 1, step.hint.length + 1));
   };
 
+  const toggleGuess = () => {
+    if (step.kind !== 'predict' && step.kind !== 'quiz') return;
+    setNotice(null);
+    setGuessFolded((f) => !f);
+  };
+
   const insertSolution = () => {
     if (isExercise(step)) setCode(step.solution);
   };
 
   const choosePredict = async (choice: 'pass' | 'fail') => {
     if ((step.kind !== 'predict' && step.kind !== 'quiz') || predict[stepKey]?.choice || busy) return;
+    if (guessFolded) return setGuessFolded(false);
     const k = stepKey;
     const sql = step.sql;
     setPredict((p) => ({ ...p, [k]: { choice } }));
@@ -312,6 +324,8 @@ export function useLessonEngine(chapters: Chapter[]) {
     taskOpen,
     openTask,
     hintLevel,
+    guessFolded,
+    toggleGuess,
     code,
     setCode,
     result,

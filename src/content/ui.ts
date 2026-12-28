@@ -65,6 +65,8 @@ export const ui = {
 
   // predict
   guess: { en: '🤔 Guess what happens', ru: '🤔 Угадай, что будет' },
+  foldGuess: { en: 'Hide', ru: 'Свернуть' },
+  unfoldGuess: { en: 'Back to the question', ru: 'Вернуться к вопросу' },
   pass: { en: '✓ Pass', ru: '✓ Пройдёт' },
   fail: { en: '✗ Fail', ru: '✗ Упадёт' },
   thatsIt: { en: 'that’s what happened', ru: 'так и вышло' },
