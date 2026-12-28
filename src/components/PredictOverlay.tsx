@@ -4,13 +4,17 @@ import { errorNames } from '../content/chapters';
 import { ui } from '../content/ui';
 import type { PredictState } from '../hooks/useLessonEngine';
 import { useLang } from '../i18n';
+import ResultTable from './ResultTable';
 
-type Props = { step: Extract<Step, { kind: 'predict' }>; state?: PredictState; onChoose: (c: 'pass' | 'fail') => void; onNext: () => void };
+type Props = { step: Extract<Step, { kind: 'predict' | 'quiz' }>; state?: PredictState; onChoose: (c: 'pass' | 'fail') => void; onNext: () => void };
 
 export default function PredictOverlay({ step, state, onChoose, onNext }: Props) {
   const { t } = useLang();
   const r = state?.result;
-  const actual = r ? (r.ok ? 'pass' : 'fail') : null;
+  const quiz = step.kind === 'quiz' ? step : null;
+  const actual = !r ? null : quiz ? (quiz.answer === 0 ? 'pass' : 'fail') : r.ok ? 'pass' : 'fail';
+  // с таблицей результата окно высокое — делаем его плотнее, чтобы влезло в 768px
+  const table = quiz && r?.ok && r.isSelect && r.rows.length > 0 ? { columns: r.columns, rows: r.rows.map((row) => r.columns.map((c) => row[c])) } : null;
   const guessed = r && state?.choice === actual;
 
   return (
@@ -26,7 +30,8 @@ export default function PredictOverlay({ step, state, onChoose, onNext }: Props)
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.95, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-        className="w-[min(64rem,92vw)] rounded-3xl border border-line bg-panel p-10 shadow-2xl"
+        data-guess
+        className={`scroll-y max-h-[96vh] w-[min(64rem,92vw)] rounded-3xl border border-line bg-panel shadow-2xl ${quiz ? 'px-10 py-7' : 'p-10'}`}
       >
         <div className="text-base font-semibold uppercase tracking-[0.25em] text-accent">{t(ui.guess)}</div>
         <div className="mt-3 font-display text-4xl font-bold leading-tight">{t(step.question)}</div>
@@ -34,12 +39,12 @@ export default function PredictOverlay({ step, state, onChoose, onNext }: Props)
           {step.sql}
         </pre>
 
-        <div className="mt-7 grid grid-cols-2 gap-5">
+        <div className={`${quiz ? 'mt-5' : 'mt-7'} grid grid-cols-2 gap-5`}>
           {(['pass', 'fail'] as const).map((c, i) => {
             const chosen = state?.choice === c;
             const isActual = actual === c;
             const dim = state?.choice && !chosen && !(r && isActual);
-            const base = c === 'pass' ? 'border-ok text-ok' : 'border-err text-err';
+            const base = quiz ? 'border-accent text-accent' : c === 'pass' ? 'border-ok text-ok' : 'border-err text-err';
             return (
               <motion.button
                 key={c}
@@ -48,11 +53,11 @@ export default function PredictOverlay({ step, state, onChoose, onNext }: Props)
                 whileHover={!state?.choice ? { scale: 1.03 } : undefined}
                 whileTap={!state?.choice ? { scale: 0.97 } : undefined}
                 animate={{ opacity: dim ? 0.35 : 1 }}
-                className={`relative cursor-pointer rounded-2xl border-2 px-6 py-6 text-center font-display text-3xl font-bold transition-colors ${base} ${
-                  chosen ? (c === 'pass' ? 'bg-ok/12' : 'bg-err/10') : 'bg-white'
+                className={`relative cursor-pointer rounded-2xl border-2 px-6 ${quiz ? 'py-4' : 'py-6'} text-center font-display text-3xl font-bold transition-colors ${base} ${
+                  chosen ? (quiz ? 'bg-accent/12' : c === 'pass' ? 'bg-ok/12' : 'bg-err/10') : 'bg-white'
                 }`}
               >
-                {c === 'pass' ? t(ui.pass) : t(ui.fail)}
+                {t(quiz ? quiz.options[i] : c === 'pass' ? ui.pass : ui.fail)}
                 <span className="absolute right-4 top-3 font-mono text-base opacity-50">{i + 1}</span>
                 {r && isActual && <div className="mt-1 font-sans text-base font-semibold">{t(ui.thatsIt)}</div>}
               </motion.button>
@@ -63,16 +68,24 @@ export default function PredictOverlay({ step, state, onChoose, onNext }: Props)
         {state?.choice && !r && <div className="mt-6 text-center text-xl text-muted">{t(ui.thinking)}</div>}
 
         {r && (
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="mt-7">
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className={quiz ? 'mt-4' : 'mt-7'}>
             <div className={`text-center font-display text-3xl font-bold ${guessed ? 'text-ok' : 'text-accent'}`}>
               {guessed ? t(ui.guessed) : t(ui.missed)}
             </div>
-            <div className={`mt-4 rounded-xl border px-5 py-3 font-mono text-lg ${r.ok ? 'border-ok/40 bg-ok/8 text-ok' : 'border-err/40 bg-err/8 text-err'}`}>
-              {r.ok ? `✓ ${t(ui.success)} · ${r.command}` : `✗ ${r.code}${errorNames[r.code] ? ` · ${errorNames[r.code]}` : ''} — ${r.message}`}
-            </div>
-            <div className="mt-4 text-2xl leading-snug">{t(step.explain)}</div>
-            <div className="mt-5 flex justify-end">
-              <NextButton onClick={onNext} />
+            {table ? (
+              <div className="mt-3 overflow-hidden rounded-xl border border-line bg-white">
+                <ResultTable table={table} />
+              </div>
+            ) : (
+              <div className={`mt-4 rounded-xl border px-5 py-3 font-mono text-lg ${r.ok ? 'border-ok/40 bg-ok/8 text-ok' : 'border-err/40 bg-err/8 text-err'}`}>
+                {r.ok ? `✓ ${t(ui.success)} · ${quiz ? `${r.command} ${r.rowCount}` : r.command}` : `✗ ${r.code}${errorNames[r.code] ? ` · ${errorNames[r.code]}` : ''} — ${r.message}`}
+              </div>
+            )}
+            <div className="mt-4 flex items-end justify-between gap-6">
+              <div className="text-2xl leading-snug">{t(step.explain)}</div>
+              <div className="shrink-0">
+                <NextButton onClick={onNext} />
+              </div>
             </div>
           </motion.div>
         )}

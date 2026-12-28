@@ -13,6 +13,19 @@ export type Step =
   | { kind: 'break'; title: T; text?: T; hint: T[]; solution: string; expectCode: string }
   /** "Guess what happens": pass or fail. */
   | { kind: 'predict'; question: T; sql: string; answer: 'pass' | 'fail'; explain: T }
+  /** "Guess": two custom answers. rows — rows returned/changed (checked by npm run verify). */
+  | { kind: 'quiz'; question: T; sql: string; options: [T, T]; answer: 0 | 1; rows: number; explain: T }
+  /** SELECT task: the result is compared with the result of solution. */
+  | {
+      kind: 'query';
+      title: T;
+      text?: T;
+      hint: T[];
+      solution: string;
+      ordered?: boolean;
+      compareColumns?: 'count' | 'names';
+      doneText?: T;
+    }
   /** Takeaway card. rows — for a comparison table. */
   | { kind: 'takeaway'; title: T; text: T; example?: string; rows?: { name: string; tag: string; text: T }[] }
   /** "Site is live" animation. */
@@ -20,7 +33,7 @@ export type Step =
   /** Challenge mode: timer, editor hidden. */
   | { kind: 'challenge'; title: T; text: T; minutes: number }
   /** Final screen. */
-  | { kind: 'finale'; title: T; commands: string[] };
+  | { kind: 'finale'; title: T; commands: string[]; kicker?: T; next?: T };
 
 export type Chapter = { id: number; time: string; title: T; topic: string; setup: string; steps: Step[] };
 
@@ -639,17 +652,22 @@ export const errorNames: Record<string, string> = {
   '42704': 'undefined_object',
   '0A000': 'feature_not_supported',
   '42P16': 'invalid_table_definition',
+  '22P02': 'invalid_text_representation',
+  '22001': 'string_data_right_truncation',
+  '25006': 'read_only_sql_transaction',
+  '42803': 'grouping_error',
+  '42883': 'undefined_function',
 };
 
-export const sqlTypes: { code: string; full: string; what: T; example: string; analogy: T; badge: T; active?: boolean }[] = [
+export const sqlTypes: { code: string; full: string; what: T; example: string; analogy: T; badge: T; week?: 3 | 4; today?: boolean }[] = [
   {
     code: 'DDL',
     full: 'Data Definition Language',
     what: { en: 'structure', ru: 'структура' },
     example: 'CREATE TABLE',
     analogy: { en: 'Set up the cabinet and shelves', ru: 'Поставить шкаф и полки' },
-    badge: { en: 'Today', ru: 'Сегодня' },
-    active: true,
+    badge: { en: '✓ Week 3', ru: '✓ Неделя 3' },
+    week: 3,
   },
   {
     code: 'DML',
@@ -657,7 +675,9 @@ export const sqlTypes: { code: string; full: string; what: T; example: string; a
     what: { en: 'data', ru: 'данные' },
     example: 'INSERT / UPDATE / DELETE',
     analogy: { en: 'Put folders in or take them out', ru: 'Положить или убрать папки' },
-    badge: { en: 'Soon · week 4', ru: 'Скоро · неделя 4' },
+    badge: { en: 'Today', ru: 'Сегодня' },
+    week: 4,
+    today: true,
   },
   {
     code: 'DQL',
@@ -665,7 +685,9 @@ export const sqlTypes: { code: string; full: string; what: T; example: string; a
     what: { en: 'reading', ru: 'чтение' },
     example: 'SELECT',
     analogy: { en: 'Find the right folder', ru: 'Найти нужную папку' },
-    badge: { en: 'Soon · week 4', ru: 'Скоро · неделя 4' },
+    badge: { en: 'Today', ru: 'Сегодня' },
+    week: 4,
+    today: true,
   },
   {
     code: 'DCL',

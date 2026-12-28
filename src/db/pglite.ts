@@ -1,4 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
+import { compareTables, readTable, type Compare } from './compare';
 
 let db: PGlite | null = null;
 let ready: Promise<PGlite> | null = null;
@@ -16,7 +17,7 @@ export function getDb(): Promise<PGlite> {
 }
 
 export type RunResult =
-  | { ok: true; command: string; columns: string[]; rows: Record<string, unknown>[]; rowCount: number; isSelect: boolean }
+  | { ok: true; command: string; columns: string[]; rows: Record<string, unknown>[]; rowCount: number; isSelect: boolean; ms: number; compare?: Compare }
   | { ok: false; code: string; message: string };
 
 function errInfo(e: unknown): { code: string; message: string } {
@@ -38,9 +39,11 @@ function errInfo(e: unknown): { code: string; message: string } {
 export async function run(sql: string): Promise<RunResult> {
   const d = await getDb();
   try {
+    const t0 = performance.now();
     const results = await d.exec(sql);
+    const ms = performance.now() - t0;
     const last = results[results.length - 1];
-    if (!last) return { ok: true, command: '', columns: [], rows: [], rowCount: 0, isSelect: false };
+    if (!last) return { ok: true, command: '', columns: [], rows: [], rowCount: 0, isSelect: false, ms };
     const columns = last.fields.map((f) => f.name);
     const isSelect = columns.length > 0;
     return {
@@ -50,7 +53,25 @@ export async function run(sql: string): Promise<RunResult> {
       rows: last.rows as Record<string, unknown>[],
       rowCount: isSelect ? last.rows.length : (last.affectedRows ?? 0),
       isSelect,
+      ms,
     };
+  } catch (e) {
+    return { ok: false, ...errInfo(e) };
+  }
+}
+
+/** SELECT-задача: выполняет запрос только на чтение и сравнивает с результатом solution. */
+export async function runQuery(
+  sql: string,
+  step: { solution: string; ordered?: boolean; compareColumns?: 'count' | 'names' },
+): Promise<RunResult> {
+  const d = await getDb();
+  try {
+    const expected = await readTable(d, step.solution);
+    const t0 = performance.now();
+    const yours = await readTable(d, sql);
+    const ms = performance.now() - t0;
+    return { ok: true, command: 'SELECT', columns: yours.columns, rows: [], rowCount: yours.rows.length, isSelect: true, ms, compare: compareTables(yours, expected, step) };
   } catch (e) {
     return { ok: false, ...errInfo(e) };
   }
@@ -63,6 +84,8 @@ function guessCommand(sql: string): string {
     .map((s) => s.trim())
     .filter(Boolean);
   const s = stmts[stmts.length - 1] ?? '';
+  const verb = /^(insert|update|delete|select)\b/i.exec(s);
+  if (verb) return verb[1].toUpperCase();
   return s.split(/\s+/).slice(0, 2).join(' ').toUpperCase();
 }
 

@@ -1,8 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { errorNames } from '../content/chapters';
 import { ui } from '../content/ui';
+import type { Compare } from '../db/compare';
 import type { RunResult } from '../db/pglite';
 import { useLang } from '../i18n';
+import ResultTable from './ResultTable';
+
+const WHY = { columns: ui.whyColumns, names: ui.whyNames, rows: ui.whyRows, order: ui.whyOrder };
+const ms = (n: number) => `${Math.max(1, Math.round(n))} ms`;
 
 export default function ResultPanel({ result, resultKey, busy }: { result: RunResult | null; resultKey: number; busy: boolean }) {
   const { t } = useLang();
@@ -22,6 +27,17 @@ export default function ResultPanel({ result, resultKey, busy }: { result: RunRe
         >
           {t(ui.resultHere)} <kbd className="font-mono text-text">Ctrl</kbd>+<kbd className="font-mono text-text">Enter</kbd>
         </motion.div>
+      ) : result.ok && result.compare && !result.compare.match ? (
+        <motion.div
+          key={`diff-${resultKey}`}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          className="paper flex max-h-full min-h-0 flex-col overflow-hidden rounded-xl border-2 border-text bg-white"
+        >
+          <CompareView c={result.compare} />
+        </motion.div>
       ) : result.ok ? (
         <motion.div
           key={`ok-${resultKey}`}
@@ -33,44 +49,20 @@ export default function ResultPanel({ result, resultKey, busy }: { result: RunRe
         >
           <div className="flex items-center gap-3 bg-ok/10 px-5 py-3 text-lg font-semibold text-ok">
             <span className="text-2xl">✓</span>
-            <span>{t(ui.success)}</span>
+            <span>{t(result.compare ? ui.matches : ui.success)}</span>
             <span className="font-mono text-base font-normal">
-              {result.command}
-              {!result.isSelect && result.rowCount > 0 ? ` · ${t(ui.rows)}: ${result.rowCount}` : ''}
-              {result.isSelect ? ` · ${t(ui.rows)}: ${result.rows.length}` : ''}
+              {/^(INSERT|UPDATE|DELETE)$/.test(result.command)
+                ? `${result.command} ${result.rowCount}`
+                : result.isSelect
+                  ? `${t(ui.rows)}: ${result.rowCount} · ${ms(result.ms)}`
+                  : result.command}
             </span>
           </div>
           {result.isSelect && (
             <div className="scroll-y min-h-0 border-t border-ok/20">
-              <table className="w-full font-mono text-base">
-                <thead className="sticky top-0 bg-panel2">
-                  <tr>
-                    {result.columns.map((c) => (
-                      <th key={c} className="px-4 py-2 text-left font-semibold text-muted">
-                        {c}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.rows.map((r, i) => (
-                    <tr key={i} className="border-t border-line/70">
-                      {result.columns.map((c) => (
-                        <td key={c} className="px-4 py-1.5">
-                          {r[c] === null ? <span className="italic text-muted">NULL</span> : String(r[c])}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                  {result.rows.length === 0 && (
-                    <tr>
-                      <td className="px-4 py-2 italic text-muted" colSpan={result.columns.length}>
-                        {t(ui.empty)}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+              <ResultTable
+                table={result.compare?.yours ?? { columns: result.columns, rows: result.rows.map((r) => result.columns.map((c) => r[c])) }}
+              />
             </div>
           )}
         </motion.div>
@@ -97,5 +89,31 @@ export default function ResultPanel({ result, resultKey, busy }: { result: RunRe
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+function CompareView({ c }: { c: Compare }) {
+  const { t } = useLang();
+  return (
+    <>
+      <div className="bg-marker/60 px-5 py-2.5 text-lg">
+        <b>{t(ui.notYet)}</b> — {t(WHY[c.reason ?? 'rows'])}
+      </div>
+      <div className="grid min-h-0 grid-cols-2 divide-x-2 divide-line">
+        {[
+          { label: ui.yourResult, table: c.yours, marked: c.extra },
+          { label: ui.expected, table: c.expected, marked: c.missing },
+        ].map((x) => (
+          <div key={x.label.en} className="flex min-h-0 min-w-0 flex-col">
+            <div className="px-4 py-1.5 text-base font-semibold">
+              {t(x.label)} <span className="font-normal text-muted">· {t(ui.rows)}: {x.table.rows.length}</span>
+            </div>
+            <div className="scroll-y min-h-0 overflow-x-auto">
+              <ResultTable table={x.table} marked={x.marked} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

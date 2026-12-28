@@ -116,7 +116,7 @@ export function FinaleScreen({ step, schema, onHome }: { step: Extract<Step, { k
     <motion.div {...fade} className="fixed inset-0 z-40 flex bg-page">
       <Confetti />
       <div className="scroll-y flex w-[40%] flex-col justify-center p-10 2xl:p-14">
-        <div className="text-base font-semibold uppercase tracking-[0.3em] text-ok">{t(ui.siteLive)}</div>
+        <div className="text-base font-semibold uppercase tracking-[0.3em] text-ok">{t(step.kicker ?? ui.siteLive)}</div>
         <div className="mt-3 font-display text-5xl font-bold leading-tight 2xl:text-6xl">
           <span className="marker">{t(step.title)}</span>
         </div>
@@ -134,7 +134,7 @@ export function FinaleScreen({ step, schema, onHome }: { step: Extract<Step, { k
             </motion.span>
           ))}
         </div>
-        <div className="mt-6 text-xl text-muted 2xl:mt-10">{t(ui.nextWeek)}</div>
+        <div className="mt-6 text-xl text-muted 2xl:mt-10">{t(step.next ?? ui.nextWeek)}</div>
         <button
           onClick={onHome}
           className="mt-6 w-fit cursor-pointer rounded-2xl bg-accent px-8 py-3.5 font-display text-2xl font-bold text-onaccent transition-transform hover:scale-105 2xl:mt-10"
@@ -144,7 +144,7 @@ export function FinaleScreen({ step, schema, onHome }: { step: Extract<Step, { k
       </div>
       <div className="flex flex-1 flex-col p-8 pl-0">
         <div className="paper flex-1 rounded-3xl border border-line bg-panel">
-          <SchemaGraph schema={schema} padding={0.04} maxZoom={1.6} />
+          <SchemaGraph schema={schema} padding={0.1} maxZoom={1.6} />
         </div>
         <div className="mt-3 flex justify-end">
           <SchemaLegend />

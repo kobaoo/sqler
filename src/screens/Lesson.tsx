@@ -10,13 +10,14 @@ import SchemaGraph, { SchemaLegend } from '../components/SchemaGraph';
 import SqlEditor from '../components/SqlEditor';
 import TakeawayCard from '../components/TakeawayCard';
 import Timeline from '../components/Timeline';
+import type { Lesson as LessonData } from '../content/lessons';
 import { ui } from '../content/ui';
 import { useLessonEngine, type Engine } from '../hooks/useLessonEngine';
 import { useLang } from '../i18n';
 
-export default function Lesson({ onExit }: { onExit: () => void }) {
+export default function Lesson({ lesson, onExit }: { lesson: LessonData; onExit: () => void }) {
   const { t } = useLang();
-  const e = useLessonEngine();
+  const e = useLessonEngine(lesson.chapters);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const api = useRef<Engine>(e);
   api.current = e;
@@ -99,7 +100,8 @@ export default function Lesson({ onExit }: { onExit: () => void }) {
   }, []);
 
   // overlays take focus from the editor so the arrow keys work
-  const overlay = e.step.kind === 'predict' || e.step.kind === 'takeaway' || e.step.kind === 'launch' || e.step.kind === 'finale';
+  const guess = e.step.kind === 'predict' || e.step.kind === 'quiz';
+  const overlay = guess || e.step.kind === 'takeaway' || e.step.kind === 'launch' || e.step.kind === 'finale';
   useEffect(() => {
     if (overlay) blurEditor();
   }, [overlay, e.stepKey]);
@@ -114,7 +116,7 @@ export default function Lesson({ onExit }: { onExit: () => void }) {
   return (
     <motion.div className="flex h-full flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
       <Timeline
-        chapters={e.chapters}
+        lesson={lesson}
         current={e.chapterIdx}
         completed={e.completedChapters}
         onJump={(i) => void e.goToChapter(i)}
@@ -151,7 +153,7 @@ export default function Lesson({ onExit }: { onExit: () => void }) {
             </AnimatePresence>
           </div>
 
-          <div className="flex max-h-[40%] min-h-0 shrink-0 flex-col">
+          <div className={`flex ${e.step.kind === 'query' ? 'max-h-[50%]' : 'max-h-[40%]'} min-h-0 shrink-0 flex-col`}>
             <ResultPanel result={e.result} resultKey={e.resultKey} busy={e.busy} />
           </div>
         </section>
@@ -184,7 +186,7 @@ export default function Lesson({ onExit }: { onExit: () => void }) {
       </AnimatePresence>
 
       <AnimatePresence>
-        {e.step.kind === 'predict' && (
+        {(e.step.kind === 'predict' || e.step.kind === 'quiz') && (
           <PredictOverlay key={e.stepKey} step={e.step} state={e.predict} onChoose={(c) => void e.choosePredict(c)} onNext={next} />
         )}
         {e.step.kind === 'takeaway' && <TakeawayCard key={e.stepKey} step={e.step} onNext={next} />}
@@ -240,6 +242,27 @@ function TaskCard({ e }: { e: Engine }) {
   const isBreak = s.kind === 'break';
   const done = e.activeTaskDone;
   const hints = isCurrent ? e.hintLevel : 0;
+  // keep focus in the editor when the presenter clicks a reveal button
+  const keepFocus = (ev: { preventDefault: () => void }) => ev.preventDefault();
+
+  // the task text stays hidden until the presenter opens it
+  if (isCurrent && !done && !e.taskOpen) {
+    return (
+      <button
+        onMouseDown={keepFocus}
+        onClick={e.openTask}
+        className={`paper flex w-full shrink-0 cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed bg-white px-5 py-4 text-left transition-colors hover:bg-panel2 ${
+          isBreak ? 'border-err' : 'border-accent'
+        }`}
+      >
+        <span className={`shrink-0 rounded-md px-2 py-0.5 text-sm font-bold uppercase tracking-wider text-white ${isBreak ? 'bg-err' : 'bg-accent'}`}>
+          {isBreak ? t(ui.breakIt) : t(ui.task)}
+        </span>
+        <span className="mr-auto text-xl font-semibold">{t(ui.showTask)}</span>
+        <kbd className="rounded bg-text px-1.5 font-mono text-sm text-white">H</kbd>
+      </button>
+    );
+  }
 
   return (
     <motion.div
@@ -293,9 +316,14 @@ function TaskCard({ e }: { e: Engine }) {
         </div>
       )}
       {!done && isCurrent && hints <= s.hint.length && (
-        <div className="mt-2 text-sm text-muted">
-          <kbd className="rounded bg-text px-1.5 font-mono text-white">H</kbd> — {t(ui.hint)} {hints + 1}/{s.hint.length + 1}
-        </div>
+        <button
+          onMouseDown={keepFocus}
+          onClick={e.nextHint}
+          className="mt-3 flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-3 py-1.5 text-lg font-semibold text-accent transition-colors hover:bg-panel2"
+        >
+          💡 {hints < s.hint.length ? `${t(ui.hint)} ${hints + 1}/${s.hint.length}` : t(ui.showSolution)}
+          <kbd className="rounded bg-text px-1.5 font-mono text-sm text-white">H</kbd>
+        </button>
       )}
     </motion.div>
   );

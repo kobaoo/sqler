@@ -1,12 +1,15 @@
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { sqlTypes } from '../content/chapters';
+import type { Week } from '../content/lessons';
 import { ui } from '../content/ui';
 import { LangToggle, useLang } from '../i18n';
 
-type Props = { zooming: boolean; onStart: () => void };
+/** zoomCode — карточка, которая сейчас раскрывается на весь экран. */
+type Props = { zoomCode: string | null; onStart: (code: string, week: Week) => void };
 
-export default function Landing({ zooming, onStart }: Props) {
+export default function Landing({ zoomCode, onStart }: Props) {
+  const zooming = zoomCode !== null;
   const { t } = useLang();
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
 
@@ -45,24 +48,26 @@ export default function Landing({ zooming, onStart }: Props) {
 
       <div className="relative mt-14 grid w-full max-w-[110rem] grid-cols-5 gap-5">
         {sqlTypes.map((s, i) => {
-          const isDDL = !!s.active;
-          if (isDDL && zooming) return <div key={s.code} />; // the card "flew" into the overlay
+          const week = s.week;
+          if (s.code === zoomCode) return <div key={s.code} />; // the card "flew" into the overlay
           const isFlipped = !!flipped[s.code];
           return (
             <motion.div
               key={s.code}
-              className="relative h-[21rem]"
+              className="relative h-[22.5rem]"
               style={{ perspective: 1200 }}
               initial={{ opacity: 0, y: 40 }}
               animate={zooming ? { opacity: 0, scale: 0.6, y: 30 } : { opacity: 1, y: 0, scale: 1 }}
               transition={{ delay: zooming ? 0 : 0.15 + i * 0.09, duration: 0.35 }}
             >
-              {isDDL ? (
+              {week ? (
                 <motion.button
-                  layoutId="ddl-card"
-                  onClick={onStart}
+                  layoutId={`${s.code}-card`}
+                  onClick={() => onStart(s.code, week)}
                   whileHover={{ y: -8 }}
-                  className="pulse-ring flex h-full w-full cursor-pointer flex-col rounded-2xl border-[3px] border-accent bg-white p-6 text-left"
+                  className={`flex h-full w-full cursor-pointer flex-col rounded-2xl bg-white p-6 text-left ${
+                    s.today ? 'pulse-ring border-[3px] border-accent' : 'paper border-2 border-ok/50'
+                  }`}
                   style={{ borderRadius: 16 }}
                 >
                   <CardBody s={s} />
@@ -115,16 +120,15 @@ export default function Landing({ zooming, onStart }: Props) {
 
 function CardBody({ s }: { s: (typeof sqlTypes)[number] }) {
   const { t } = useLang();
-  const isDDL = !!s.active;
   return (
     <>
       <span
-        className={`w-fit whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${isDDL ? 'bg-accent text-onaccent' : 'bg-panel2 text-muted'}`}
+        className={`w-fit whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${s.today ? 'bg-accent text-onaccent' : s.week ? 'bg-ok/12 text-ok' : 'bg-panel2 text-muted'}`}
       >
         {t(s.badge)}
       </span>
-      {isDDL ? (
-        <motion.div layoutId="ddl-code" className="mt-3 w-fit font-display text-5xl font-bold text-accent">
+      {s.week ? (
+        <motion.div layoutId={`${s.code}-code`} className="mt-3 w-fit font-display text-5xl font-bold text-accent">
           {s.code}
         </motion.div>
       ) : (

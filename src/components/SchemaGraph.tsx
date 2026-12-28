@@ -11,6 +11,7 @@ const HEADER = 50;
 const ROW = 36;
 const GAP = 70;
 const WIDTH = 330;
+const BORDER = 4; // рамка узла сверху и снизу
 
 type TableData = { table: SchemaTable };
 type TableNodeT = Node<TableData, 'table'>;
@@ -83,7 +84,7 @@ function layout(schema: Schema): { nodes: TableNodeT[]; edges: Edge[]; height: n
   const nodes: TableNodeT[] = sorted.map((t) => {
     const n: TableNodeT = { id: t.name, type: 'table', position: { x: 0, y }, data: { table: t } };
     pos.set(t.name, y);
-    y += HEADER + Math.max(1, t.columns.length) * ROW + GAP;
+    y += HEADER + Math.max(1, t.columns.length) * ROW + BORDER + GAP;
     return n;
   });
   const edges: Edge[] = schema.edges.map((e, i) => {
@@ -141,7 +142,7 @@ function Graph({ schema, padding, maxZoom }: { schema: Schema; padding: number; 
   );
 }
 
-export default function SchemaGraph({ schema, padding = 0.06, maxZoom = 1.15 }: { schema: Schema; padding?: number; maxZoom?: number }) {
+export default function SchemaGraph({ schema, padding = 0.1, maxZoom = 1.15 }: { schema: Schema; padding?: number; maxZoom?: number }) {
   const { t } = useLang();
   return (
     <div className="relative h-full w-full">

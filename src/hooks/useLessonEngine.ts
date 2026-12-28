@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { chapters, type Step, type T, type Who } from '../content/chapters';
+import type { Chapter, Step, T, Who } from '../content/chapters';
 import { ui } from '../content/ui';
-import { check, introspect, reset, run, type RunResult, type Schema } from '../db/pglite';
+import { isReadQuery } from '../db/compare';
+import { check, introspect, reset, run, runQuery, type RunResult, type Schema } from '../db/pglite';
 
 export type ChatMessage = {
   id: string;
@@ -13,16 +14,21 @@ export type ChatMessage = {
   tone?: 'ok' | 'break';
 };
 
+export type Exercise = Extract<Step, { kind: 'task' | 'break' | 'query' }>;
+const isExercise = (st: Step): st is Exercise => st.kind === 'task' || st.kind === 'break' || st.kind === 'query';
+
+/** Для quiz: 'pass' — первый вариант, 'fail' — второй. */
 export type PredictState = { choice?: 'pass' | 'fail'; result?: RunResult };
 
 const key = (c: number, s: number) => `${c}:${s}`;
 const DONE_WORDS = new Set(['done', 'next', 'далее', 'дальше', 'готово']);
 
-export function useLessonEngine() {
+export function useLessonEngine(chapters: Chapter[]) {
   const [chapterIdx, setChapterIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState(0);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [completedChapters, setCompletedChapters] = useState<Set<number>>(new Set());
+  const [taskOpen, setTaskOpen] = useState(false);
   const [hintLevel, setHintLevel] = useState(0);
   const [code, setCode] = useState('');
   const [result, setResult] = useState<RunResult | null>(null);
@@ -68,7 +74,7 @@ export function useLessonEngine() {
     const st = chapters[c].steps[s];
     doneRef.current = { ...doneRef.current, [key(c, s)]: true };
     setDone((d) => ({ ...d, [key(c, s)]: true }));
-    if (st.kind === 'task') {
+    if (st.kind === 'task' || st.kind === 'query') {
       const d = st.doneText ?? st.title;
       pushEvent(c, s, { from: 'system', text: { en: `✅ ${d.en}`, ru: `✅ ${d.ru}` }, tone: 'ok' });
     }
@@ -85,6 +91,7 @@ export function useLessonEngine() {
   const enterStep = async (c: number, s: number) => {
     const st = chapters[c].steps[s];
     setStepIdx(s);
+    setTaskOpen(false);
     setHintLevel(0);
     setNotice(null);
     setSoftFail(false);
@@ -96,7 +103,7 @@ export function useLessonEngine() {
       showResult(r);
       if (r.ok) await refreshSchema();
     }
-    if ((st.kind === 'task' || st.kind === 'break') && !doneRef.current[key(c, s)]) {
+    if (isExercise(st) && !doneRef.current[key(c, s)]) {
       setCode('');
       showResult(null);
     }
@@ -149,13 +156,18 @@ export function useLessonEngine() {
     const c = chapterIdx;
     const s = stepIdx;
     const st = chapters[c].steps[s];
+    if (st.kind === 'query' && !isReadQuery(sql)) {
+      setNotice(ui.onlySelect);
+      return;
+    }
     setBusy(true);
     setNotice(null);
     try {
-      const r = await run(sql);
+      const r = st.kind === 'query' ? await runQuery(sql, st) : await run(sql);
       showResult(r);
-      if (r.ok) await refreshSchema();
+      if (r.ok && st.kind !== 'query') await refreshSchema();
       const isDone = doneRef.current[key(c, s)];
+      if (st.kind === 'query' && !isDone && r.ok && r.compare?.match) markDone(c, s);
       if (st.kind === 'task' && !isDone) {
         if (r.ok && (await check(st.check))) markDone(c, s);
         else setSoftFail(r.ok);
@@ -171,7 +183,7 @@ export function useLessonEngine() {
     if (busy || navLock.current) return;
     const st = step;
     const k = stepKey;
-    if ((st.kind === 'task' || st.kind === 'break') && !done[k]) {
+    if (isExercise(st) && !done[k]) {
       // 1-е нажатие — предупреждение
       if (skipArmed.current !== k && skipArmed.current !== `${k}:applied`) {
         skipArmed.current = k;
@@ -187,7 +199,7 @@ export function useLessonEngine() {
       }
       // 3-е нажатие (решение уже применено, но не засчиталось) — просто идём дальше
     }
-    if (st.kind === 'predict' && !predict[k]?.result) {
+    if ((st.kind === 'predict' || st.kind === 'quiz') && !predict[k]?.result) {
       setNotice(ui.chooseFirst);
       return;
     }
@@ -227,17 +239,21 @@ export function useLessonEngine() {
     pushEvent(chapterIdx, stepIdx, { from: 'you', text: { en: s, ru: s } });
   };
 
+  const openTask = () => setTaskOpen(true);
+
+  /** Скрытое открывается по очереди: сначала условие задачи, затем подсказки. */
   const nextHint = () => {
-    if (step.kind !== 'task' && step.kind !== 'break') return;
+    if (!isExercise(step)) return;
+    if (!taskOpen) return openTask();
     setHintLevel((h) => Math.min(h + 1, step.hint.length + 1));
   };
 
   const insertSolution = () => {
-    if (step.kind === 'task' || step.kind === 'break') setCode(step.solution);
+    if (isExercise(step)) setCode(step.solution);
   };
 
   const choosePredict = async (choice: 'pass' | 'fail') => {
-    if (step.kind !== 'predict' || predict[stepKey]?.choice || busy) return;
+    if ((step.kind !== 'predict' && step.kind !== 'quiz') || predict[stepKey]?.choice || busy) return;
     const k = stepKey;
     const sql = step.sql;
     setPredict((p) => ({ ...p, [k]: { choice } }));
@@ -272,14 +288,14 @@ export function useLessonEngine() {
   }
 
   // текущая задача для карточки над редактором: последний task/break до текущего шага
-  let activeTask: { idx: number; step: Extract<Step, { kind: 'task' | 'break' }> } | null = null;
+  let activeTask: { idx: number; step: Exercise } | null = null;
   for (let s = stepIdx; s >= 0; s--) {
     const st = chapter.steps[s];
-    if (st.kind === 'task' || st.kind === 'break') {
+    if (isExercise(st)) {
       activeTask = { idx: s, step: st };
       break;
     }
-    if (st.kind === 'takeaway' || st.kind === 'predict') break;
+    if (st.kind === 'takeaway' || st.kind === 'predict' || st.kind === 'quiz') break;
   }
 
   return {
@@ -293,6 +309,8 @@ export function useLessonEngine() {
     stepKey,
     done,
     completedChapters,
+    taskOpen,
+    openTask,
     hintLevel,
     code,
     setCode,

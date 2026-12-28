@@ -3,19 +3,14 @@ import type { T } from './chapters';
 
 export const ui = {
   // landing
-  course: { en: 'Database Management Systems · Week 3', ru: 'Database Management Systems · Неделя 3' },
+  course: { en: 'Database Management Systems · Weeks 3–4', ru: 'Database Management Systems · Недели 3–4' },
   openLesson: { en: 'Open lesson', ru: 'Открыть урок' },
   inNewsroom: { en: 'in the newsroom it’s…', ru: 'в редакции это…' },
-  landingHint: { en: 'Click a card to see the analogy · DDL is today’s topic', ru: 'Нажмите на карточку, чтобы увидеть аналогию · DDL — тема сегодняшней лекции' },
-  zoomSub: { en: 'Newsroom launch · 09:00', ru: 'Запуск редакции · 09:00' },
+  landingHint: { en: 'DML and DQL are today’s topic · click DCL or TCL to see the analogy', ru: 'DML и DQL — тема сегодняшней лекции · нажмите на DCL или TCL, чтобы увидеть аналогию' },
 
   // timeline
-  appTitle: { en: 'Newsroom launch', ru: 'Запуск редакции' },
   home: { en: 'Home', ru: 'На главную' },
-  launch: { en: 'launch', ru: 'запуск' },
-  untilLaunch: { en: 'Until launch', ru: 'До запуска' },
   status: { en: 'Status', ru: 'Статус' },
-  onAir: { en: 'On air', ru: 'В эфире' },
   min: { en: 'min', ru: 'мин' },
   chapter: { en: 'Chapter', ru: 'Глава' },
 
@@ -42,13 +37,24 @@ export const ui = {
   done: { en: '✓ done', ru: '✓ готово' },
   softFail: { en: 'The query worked, but the task isn’t done yet — check the requirements.', ru: 'Запрос прошёл, но задача пока не выполнена — проверьте условие.' },
   brokeRight: { en: 'Broken just right — PostgreSQL returned', ru: 'Сломали правильно — PostgreSQL вернул' },
-  hint: { en: 'hint', ru: 'подсказка' },
+  hint: { en: 'Hint', ru: 'Подсказка' },
+  showTask: { en: 'Click to open the task', ru: 'Нажмите, чтобы открыть задачу' },
+  showSolution: { en: 'Show the solution', ru: 'Показать решение' },
 
   // result
   running: { en: 'Running…', ru: 'Выполняется…' },
   resultHere: { en: 'The result will appear here ·', ru: 'Результат появится здесь ·' },
   success: { en: 'Success', ru: 'Успешно' },
   rows: { en: 'rows', ru: 'строк' },
+  yourResult: { en: 'Your result', ru: 'Ваш результат' },
+  expected: { en: 'Expected', ru: 'Ожидается' },
+  matches: { en: 'Matches!', ru: 'Совпало!' },
+  notYet: { en: 'Not yet', ru: 'Пока не то' },
+  whyColumns: { en: 'different number of columns', ru: 'другое число колонок' },
+  whyNames: { en: 'the data is right, check the column names', ru: 'данные верные, проверьте имена колонок' },
+  whyRows: { en: 'the rows are different', ru: 'строки отличаются' },
+  whyOrder: { en: 'the rows are right, the order is not', ru: 'строки верные, порядок — нет' },
+  onlySelect: { en: 'This task only reads data: start with SELECT.', ru: 'Здесь мы только читаем данные: начните с SELECT.' },
   empty: { en: '(empty)', ru: '(пусто)' },
 
   // schema
