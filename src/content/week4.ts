@@ -498,15 +498,6 @@ WHERE content IS NULL;`,
         },
       },
       {
-        kind: 'challenge',
-        title: { en: 'Challenge', ru: 'Вызов' },
-        text: {
-          en: 'title in CAPS + views · has text · not premium · most viewed first · skip 1, take 5',
-          ru: 'заголовок КАПСОМ + views · есть текст · не премиум · сначала самые читаемые · пропустить 1, взять 5',
-        },
-        minutes: 4,
-      },
-      {
         kind: 'query',
         title: { en: 'The newsletter', ru: 'Рассылка' },
         text: {

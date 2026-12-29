@@ -3,7 +3,7 @@
 Настоящий PostgreSQL в браузере (PGlite).
 
 - **Неделя 3, DDL** (`/week/3`), 8 глав: `CREATE TABLE` → `PRIMARY KEY` → `NOT NULL` → `UNIQUE` → `FOREIGN KEY` → `ALTER TABLE` → `TRUNCATE / DROP` → финальный вызов.
-- **Неделя 4, DML и DQL** (`/week/4`), 7 глав, примерно на 20% короче: типы данных → `INSERT` → `UPDATE / DELETE` → `SELECT / ORDER BY` → `WHERE` → `IS NULL` и строки → финальный вызов. Все решения и ответы — в [CHEATSHEET.md](CHEATSHEET.md).
+- **Неделя 4, DML и DQL** (`/week/4`), 7 глав, примерно на 20% короче: типы данных → `INSERT` → `UPDATE / DELETE` → `SELECT / ORDER BY` → `WHERE` → `IS NULL` и строки → итоговая задача. Все решения и ответы — в [CHEATSHEET.md](CHEATSHEET.md).
 
 ```bash
 npm install
