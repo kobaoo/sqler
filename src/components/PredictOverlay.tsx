@@ -19,6 +19,8 @@ export default function PredictOverlay({ step, state, onChoose, onNext, onFold }
 
   return (
     <motion.div
+      // клик по тёмному фону тоже сворачивает вопрос
+      onClick={(ev) => ev.target === ev.currentTarget && onFold()}
       className="fixed inset-0 z-40 flex items-center justify-center bg-text/35 backdrop-blur-sm"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
